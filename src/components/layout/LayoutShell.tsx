@@ -28,28 +28,47 @@ export function LayoutShell({ children }: LayoutShellProps) {
   const [role, setRole] = useState<string | null>(null);
   const pathname = usePathname();
 
-  // Muat role sekali saat mount. Dinormalisasi ke UPPER agar
-  // "admin" kecil dari DB/token lama tetap membuka menu ADMIN.
-  // Sumber Tunggal Kebenaran = /api/auth/me (JWT server). Mock
-  // localStorage "cum:mock-role" SENGAJA tidak dibaca di sini.
+  // (Re)validasi role dari /api/auth/me (JWT server) setiap pindah route.
+  //
+  // Efek lama hanya jalan saat mount: root layout TIDAK di-remount saat
+  // logout → login, sehingga role lama (mis. ADMIN) masih terpakai dan menu
+  // "User Management" bocor ke akun USER. Sekarang:
+  //  - masuk /login (proses logout) → role dibuang segera agar menu admin
+  //    tidak sempat tampil saat akun lain masuk;
+  //  - respons non-2xx (sesi kedaluwarsa/dicabut) → role di-reset
+  //    (fail-closed untuk tampilan; penegakan tetap di proxy + API);
+  //  - cache: "no-store" agar browser tak pernah menyajikan role basi.
+  // Role dinormalisasi ke UPPER agar "admin" kecil dari token lama tetap
+  // konsisten. Sumber Tunggal Kebenaran = /api/auth/me. Mock localStorage
+  // "cum:mock-role" SENGAJA tidak dibaca di sini.
   useEffect(() => {
+    if (pathname === "/login") {
+      // eslint-disable-next-line react-hooks/set-state-in-effect
+      setRole(null);
+      return;
+    }
     let cancelled = false;
     (async () => {
       try {
-        const res = await fetch("/api/auth/me");
-        if (!res.ok) return;
+        const res = await fetch("/api/auth/me", { cache: "no-store" });
+        if (cancelled) return;
+        if (!res.ok) {
+          setRole(null);
+          return;
+        }
         const body = (await res.json()) as { user?: { role?: string } };
         if (!cancelled && typeof body.user?.role === "string") {
           setRole(body.user.role.trim().toUpperCase());
         }
       } catch {
-        // abaikan: menu terbatas tetap tersembunyi
+        // Gagal jaringan: pertahankan role terakhir (tanpa kedip) — sesi
+        // diverifikasi ulang lagi pada navigasi berikutnya.
       }
     })();
     return () => {
       cancelled = true;
     };
-  }, []);
+  }, [pathname]);
 
   // Drawer mobile selalu tertutup ulang setiap pindah route —
   // kasus kanonis sinkronisasi state terhadap navigasi.

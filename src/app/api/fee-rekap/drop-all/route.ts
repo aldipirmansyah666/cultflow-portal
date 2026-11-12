@@ -16,8 +16,8 @@
 
 import { NextResponse } from "next/server";
 import { getSupabaseAdmin } from "@/lib/supabase/server";
-import { getSession, isAdminSession } from "@/lib/session";
 import { classifyFeeDbError } from "@/core/services/feeRekapService";
+import { requireAdmin } from "@/lib/auth-guards";
 import type { SupabaseClient } from "@supabase/supabase-js";
 
 export const dynamic = "force-dynamic";
@@ -41,16 +41,10 @@ async function deleteAll(
 }
 
 export async function DELETE() {
-  const session = await getSession();
-  if (!session) {
-    return NextResponse.json({ error: "Tidak terautentikasi" }, { status: 401 });
-  }
-  if (!isAdminSession(session)) {
-    return NextResponse.json(
-      { error: "Hanya ADMIN yang boleh menghapus seluruh data fee" },
-      { status: 403 }
-    );
-  }
+  const guard = await requireAdmin({
+    forbiddenMessage: "Hanya ADMIN yang boleh menghapus seluruh data fee",
+  });
+  if (!guard.ok) return guard.response;
   try {
     const admin = getSupabaseAdmin();
     // Urutan: details → profiles → legacy (anak dulu, lalu induk),

@@ -1716,7 +1716,16 @@ export default function FeeRekapPage() {
       setPreview([]);
       setFileMeta(null);
       if (fileInputRef.current) fileInputRef.current.value = "";
-      await loadPage();
+      // Refresh daftar + log agar data langsung muncul tanpa reload browser.
+      // Bila filter periode aktif berbeda dari periode yang baru disimpan,
+      // alihkan filter ke periode tersebut (efek loadPage muat ulang dengan
+      // filter baru); bila sudah cocok, muat ulang langsung di sini.
+      if (periode !== result.periode) {
+        setPeriode(result.periode);
+        setPage(1);
+      } else {
+        await loadPage();
+      }
       await loadLogs();
       // Verifikasi silang DB: baca ulang SELURUH baris periode yang baru
       // disimpan (bukan hanya 1.000 pertama) agar admin melihat N baris /

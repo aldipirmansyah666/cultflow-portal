@@ -12,7 +12,7 @@
 
 import { NextResponse } from "next/server";
 import { getSupabaseAdmin } from "@/lib/supabase/server";
-import { getSession, isAdminSession } from "@/lib/session";
+import { requireAdmin, requireSession } from "@/lib/auth-guards";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import {
   canonicalFeeSearch,
@@ -257,10 +257,8 @@ async function loadSummaryFallback(admin: SupabaseClient): Promise<FeeSummary> {
 }
 
 export async function GET(req: Request) {
-  const session = await getSession();
-  if (!session) {
-    return NextResponse.json({ error: "Tidak terautentikasi" }, { status: 401 });
-  }
+  const guard = await requireSession();
+  if (!guard.ok) return guard.response;
   try {
     const params = new URL(req.url).searchParams;
     // Pola ganda: PPID dikanonisasi persis seperti saat simpan
@@ -619,16 +617,10 @@ async function queryLegacy(
  * Dipakai tombol Hapus per baris + dialog konfirmasi di UI.
  */
 export async function DELETE(req: Request) {
-  const session = await getSession();
-  if (!session) {
-    return NextResponse.json({ error: "Tidak terautentikasi" }, { status: 401 });
-  }
-  if (!isAdminSession(session)) {
-    return NextResponse.json(
-      { error: "Hanya ADMIN yang boleh menghapus fee" },
-      { status: 403 }
-    );
-  }
+  const guard = await requireAdmin({
+    forbiddenMessage: "Hanya ADMIN yang boleh menghapus fee",
+  });
+  if (!guard.ok) return guard.response;
   let body: unknown;
   try {
     body = await req.json();

@@ -8,7 +8,7 @@
 
 import { NextResponse } from "next/server";
 import { getSupabaseAdmin } from "@/lib/supabase/server";
-import { getSession, isAdminSession } from "@/lib/session";
+import { requireAdmin, requireSession } from "@/lib/auth-guards";
 import {
   classifyResiDbError,
   deleteResiBatch,
@@ -30,10 +30,8 @@ import {
 const VALID_STATUS: ResiFollowUpFilter[] = ["semua", "belum", "sudah", "selesai"];
 
 export async function GET(req: Request) {
-  const session = await getSession();
-  if (!session) {
-    return NextResponse.json({ error: "Tidak terautentikasi" }, { status: 401 });
-  }
+  const guard = await requireSession();
+  if (!guard.ok) return guard.response;
   try {
     const params = new URL(req.url).searchParams;
     const rawStatus = (params.get("status") ?? "semua").toLowerCase();
@@ -93,10 +91,9 @@ export async function GET(req: Request) {
 }
 
 export async function PATCH(req: Request) {
-  const session = await getSession();
-  if (!session) {
-    return NextResponse.json({ error: "Tidak terautentikasi" }, { status: 401 });
-  }
+  const guard = await requireSession();
+  if (!guard.ok) return guard.response;
+  const { session } = guard;
   let body: unknown;
   try {
     body = await req.json();
@@ -168,16 +165,10 @@ export async function PATCH(req: Request) {
 }
 
 export async function DELETE(req: Request) {
-  const session = await getSession();
-  if (!session) {
-    return NextResponse.json({ error: "Tidak terautentikasi" }, { status: 401 });
-  }
-  if (!isAdminSession(session)) {
-    return NextResponse.json(
-      { error: "Hanya ADMIN yang boleh menghapus resi" },
-      { status: 403 }
-    );
-  }
+  const guard = await requireAdmin({
+    forbiddenMessage: "Hanya ADMIN yang boleh menghapus resi",
+  });
+  if (!guard.ok) return guard.response;
   let body: unknown;
   try {
     body = await req.json();
@@ -272,10 +263,8 @@ function toCopasItem(raw: unknown): ResiCopasItem | null {
 }
 
 export async function POST(req: Request) {
-  const session = await getSession();
-  if (!session) {
-    return NextResponse.json({ error: "Tidak terautentikasi" }, { status: 401 });
-  }
+  const guard = await requireSession();
+  if (!guard.ok) return guard.response;
   let body: unknown;
   try {
     body = await req.json();

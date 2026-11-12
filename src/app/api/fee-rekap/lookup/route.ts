@@ -16,7 +16,6 @@
 
 import { NextResponse } from "next/server";
 import { getSupabaseAdmin } from "@/lib/supabase/server";
-import { getSession } from "@/lib/session";
 import {
   canonicalFeeSearch,
   canonicalizePeriode,
@@ -27,6 +26,7 @@ import {
   ppidSearchKey,
   type LoketProfilDbRow,
 } from "@/core/services/feeRekapService";
+import { requireSession } from "@/lib/auth-guards";
 
 export const dynamic = "force-dynamic";
 
@@ -39,10 +39,8 @@ const PROFIL_COLUMNS =
   "ppid,nama_loket,bank,no_rekening,nama_pemilik,rekomender,elektrik_area,periode,fee_bulan_ini,fee_bulan_sebelumnya,subsidi_antar_loket,total_fee,minus,hold,potongan_lainnya,potongan_ongkir,total_fee_transfer,fee_ke_deposit,fee_transfer_rekening,sisa_fee,keterangan,tanggal_transfer,fee_siap_transfer,status_pembayaran";
 
 export async function GET(req: Request) {
-  const session = await getSession();
-  if (!session) {
-    return NextResponse.json({ error: "Tidak terautentikasi" }, { status: 401 });
-  }
+  const guard = await requireSession();
+  if (!guard.ok) return guard.response;
   const params = new URL(req.url).searchParams;
   const rawQ = (params.get("q") ?? "").trim();
   if (rawQ === "") {

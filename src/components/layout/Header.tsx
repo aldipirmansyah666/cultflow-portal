@@ -423,15 +423,24 @@ function PrefixNotifications() {
 /** Menu profil pengguna (sesi dari /api/auth/me + logout). */
 function UserMenu() {
   const router = useRouter();
+  const pathname = usePathname();
   const [name, setName] = useState<string | null>(null);
   const [role, setRole] = useState<string | null>(null);
 
+  // Sinkronkan identitas setiap pindah route (bukan sekali saat mount):
+  // setelah pindah akun / role dicabut, tampilan nama+role tidak boleh
+  // memakai sesi lama. Non-2xx = sesi tak sah → tampilkan tamu.
   useEffect(() => {
     let cancelled = false;
     (async () => {
       try {
-        const res = await fetch("/api/auth/me");
-        if (!res.ok) return;
+        const res = await fetch("/api/auth/me", { cache: "no-store" });
+        if (cancelled) return;
+        if (!res.ok) {
+          setName(null);
+          setRole(null);
+          return;
+        }
         const body = (await res.json()) as {
           user?: { name?: string; role?: string };
         };
@@ -440,13 +449,13 @@ function UserMenu() {
           setRole(body.user.role ?? null);
         }
       } catch {
-        // abaikan: tampil sebagai tamu
+        // abaikan: tampilan tetap memakai data terakhir yang valid
       }
     })();
     return () => {
       cancelled = true;
     };
-  }, []);
+  }, [pathname]);
 
   async function handleLogout() {
     try {

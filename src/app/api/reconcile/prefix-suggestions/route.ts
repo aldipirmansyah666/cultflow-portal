@@ -7,7 +7,7 @@
  *         sinkronkan prefix aktif ke tabel master dalam RPC atomik (ADMIN).
  */
 import { NextResponse, type NextRequest } from "next/server";
-import { getSession, isAdminSession } from "@/lib/session";
+import { requireAdmin, requireSession } from "@/lib/auth-guards";
 import { getSupabaseAdmin } from "@/lib/supabase/server";
 import {
   listPendingPrefixSuggestions,
@@ -68,28 +68,9 @@ async function readJsonBody(
   }
 }
 
-async function requireSession() {
-  const session = await getSession();
-  if (!session) {
-    return NextResponse.json({ error: "Belum login" }, { status: 401 });
-  }
-  return null;
-}
-
-async function requireAdmin() {
-  const session = await getSession();
-  if (!session) {
-    return NextResponse.json({ error: "Belum login" }, { status: 401 });
-  }
-  if (!isAdminSession(session)) {
-    return NextResponse.json({ error: "Akses ditolak" }, { status: 403 });
-  }
-  return null;
-}
-
 export async function GET() {
-  const unauthorized = await requireAdmin();
-  if (unauthorized) return unauthorized;
+  const guard = await requireAdmin();
+  if (!guard.ok) return guard.response;
 
   try {
     const result = await listPendingPrefixSuggestions(getSupabaseAdmin());
@@ -106,8 +87,8 @@ export async function GET() {
 }
 
 export async function POST(req: NextRequest) {
-  const unauthorized = await requireSession();
-  if (unauthorized) return unauthorized;
+  const guard = await requireSession();
+  if (!guard.ok) return guard.response;
 
   const parsed = await readJsonBody(req, MAX_BODY_BYTES);
   if ("error" in parsed) return parsed.error;
@@ -154,8 +135,8 @@ export async function POST(req: NextRequest) {
 }
 
 export async function PATCH(req: NextRequest) {
-  const unauthorized = await requireAdmin();
-  if (unauthorized) return unauthorized;
+  const guard = await requireAdmin();
+  if (!guard.ok) return guard.response;
 
   const parsed = await readJsonBody(req, MAX_DECISION_BODY_BYTES);
   if ("error" in parsed) return parsed.error;

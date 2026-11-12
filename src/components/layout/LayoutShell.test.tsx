@@ -3,6 +3,7 @@ import {
   fireEvent,
   render,
   screen,
+  waitFor,
   within,
 } from "@testing-library/react";
 
@@ -193,5 +194,69 @@ describe("LayoutShell", () => {
     expect(
       screen.getByRole("button", { name: /bentangkan sidebar/i }),
     ).toBeInTheDocument();
+  });
+
+  it("tidak membocorkan menu ADMIN setelah pindah akun (role disegarkan tiap navigasi)", async () => {
+    let currentRole = "ADMIN";
+    const fetchMock = vi.fn(async (input: RequestInfo | URL) => {
+      const url = String(input);
+      if (url === "/api/auth/me") {
+        return {
+          ok: true,
+          status: 200,
+          json: async () => ({ user: { name: "Akun", role: currentRole } }),
+        } as Response;
+      }
+      if (url === "/api/reconcile/prefix-suggestions") {
+        return {
+          ok: false,
+          status: 403,
+          json: async () => ({ error: "Akses ditolak" }),
+        } as Response;
+      }
+      throw new Error(`fetch tak terduga: ${url}`);
+    });
+    vi.stubGlobal("fetch", fetchMock);
+
+    state.pathname = "/";
+    const { rerender } = render(
+      <LayoutShell>
+        <p>Konten uji</p>
+      </LayoutShell>,
+    );
+
+    // Sesi awal: ADMIN → menu User Management tampil (sidebar desktop + mobile).
+    expect(
+      (await screen.findAllByRole("link", { name: /User Management/ })).length,
+    ).toBeGreaterThan(0);
+
+    // Pindah akun: logout (navigasi ke /login) lalu login sebagai USER.
+    currentRole = "USER";
+    state.pathname = "/login";
+    rerender(
+      <LayoutShell>
+        <p>Konten uji</p>
+      </LayoutShell>,
+    );
+    state.pathname = "/";
+    rerender(
+      <LayoutShell>
+        <p>Konten uji</p>
+      </LayoutShell>,
+    );
+
+    // Menu admin harus hilang untuk akun USER — bukan role ADMIN basi.
+    await waitFor(() => {
+      expect(
+        screen.queryAllByRole("link", { name: /User Management/ }),
+      ).toHaveLength(0);
+    });
+    expect(
+      screen.getAllByRole("link", { name: /Dashboard/ }).length,
+    ).toBeGreaterThan(0);
+    const meCalls = fetchMock.mock.calls.filter(
+      (call) => String(call[0]) === "/api/auth/me",
+    );
+    expect(meCalls.length).toBeGreaterThanOrEqual(2);
   });
 });

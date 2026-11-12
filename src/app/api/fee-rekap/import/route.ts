@@ -18,7 +18,6 @@
 
 import { NextResponse } from "next/server";
 import { getSupabaseAdmin } from "@/lib/supabase/server";
-import { getSession, isAdminSession } from "@/lib/session";
 import {
   canonicalizePeriode,
   classifyFeeDbError,
@@ -32,6 +31,7 @@ import {
   type LoketDetailDbRow,
   type LoketProfileDbRow,
 } from "@/core/services/feeRekapService";
+import { requireAdmin } from "@/lib/auth-guards";
 
 export const dynamic = "force-dynamic";
 export const maxDuration = 60;
@@ -52,16 +52,11 @@ function cleanStr(value: unknown, max: number): string {
 }
 
 export async function POST(req: Request) {
-  const session = await getSession();
-  if (!session) {
-    return NextResponse.json({ error: "Tidak terautentikasi" }, { status: 401 });
-  }
-  if (!isAdminSession(session)) {
-    return NextResponse.json(
-      { error: "Hanya ADMIN yang boleh menyimpan rekap fee" },
-      { status: 403 }
-    );
-  }
+  const guard = await requireAdmin({
+    forbiddenMessage: "Hanya ADMIN yang boleh menyimpan rekap fee",
+  });
+  if (!guard.ok) return guard.response;
+  const { session } = guard;
 
   let body: unknown;
   try {

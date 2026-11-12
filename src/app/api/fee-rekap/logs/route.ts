@@ -5,16 +5,14 @@
 
 import { NextResponse } from "next/server";
 import { getSupabaseAdmin } from "@/lib/supabase/server";
-import { getSession } from "@/lib/session";
 import { classifyFeeDbError, toUploadLog } from "@/core/services/feeRekapService";
+import { requireSession } from "@/lib/auth-guards";
 
 export const dynamic = "force-dynamic";
 
 export async function GET() {
-  const session = await getSession();
-  if (!session) {
-    return NextResponse.json({ error: "Tidak terautentikasi" }, { status: 401 });
-  }
+  const guard = await requireSession();
+  if (!guard.ok) return guard.response;
   try {
     const { data, error } = await getSupabaseAdmin()
       .from("fee_upload_logs")

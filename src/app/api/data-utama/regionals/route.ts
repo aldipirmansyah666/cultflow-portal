@@ -6,16 +6,14 @@
 
 import { NextResponse } from "next/server";
 import { getSupabaseAdmin } from "@/lib/supabase/server";
-import { getSession } from "@/lib/session";
 import { getRegionalOptions } from "@/core/services/dataUtamaService";
+import { requireSession } from "@/lib/auth-guards";
 
 export const dynamic = "force-dynamic";
 
 export async function GET() {
-  const session = await getSession();
-  if (!session) {
-    return NextResponse.json({ error: "Tidak terautentikasi" }, { status: 401 });
-  }
+  const guard = await requireSession();
+  if (!guard.ok) return guard.response;
   try {
     const regionals = await getRegionalOptions(getSupabaseAdmin());
     return NextResponse.json({ regionals });

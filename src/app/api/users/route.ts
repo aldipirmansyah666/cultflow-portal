@@ -5,7 +5,7 @@
 
 import { NextResponse } from "next/server";
 import { getSupabaseAdmin } from "@/lib/supabase/server";
-import { getSession, isAdminSession } from "@/lib/session";
+import { requireAdmin } from "@/lib/auth-guards";
 import { hashPassword } from "@/lib/password";
 import {
   bumpUserTokenVersion,
@@ -17,14 +17,6 @@ import {
   toSafeUser,
   updateUser,
 } from "@/core/services/userService";
-
-async function requireAdmin() {
-  const session = await getSession();
-  // Case-insensitive via isAdminSession(); getSession() sudah normalisasi,
-  // ini melapisi token lama / peran huruf kecil.
-  if (!isAdminSession(session)) return null;
-  return session;
-}
 
 async function readJson(req: Request): Promise<{ ok: true; body: unknown } | { ok: false; res: NextResponse }> {
   try {
@@ -39,10 +31,9 @@ async function readJson(req: Request): Promise<{ ok: true; body: unknown } | { o
 
 /** GET — daftar user (tanpa password). */
 export async function GET() {
+  const guard = await requireAdmin();
+  if (!guard.ok) return guard.response;
   try {
-    if (!(await requireAdmin())) {
-      return NextResponse.json({ error: "Akses ditolak" }, { status: 403 });
-    }
     const users = await getUsers(getSupabaseAdmin());
     return NextResponse.json({ users: users.map(toSafeUser) });
   } catch (e) {
@@ -55,9 +46,8 @@ export async function GET() {
 
 /** POST — tambah user {name, username, password, role?}. */
 export async function POST(req: Request) {
-  if (!(await requireAdmin())) {
-    return NextResponse.json({ error: "Akses ditolak" }, { status: 403 });
-  }
+  const guard = await requireAdmin();
+  if (!guard.ok) return guard.response;
   const parsed = await readJson(req);
   if (!parsed.ok) return parsed.res;
   const { name, username, password, role } = parsed.body as {
@@ -116,9 +106,8 @@ export async function POST(req: Request) {
 
 /** PATCH — edit {id, name?, role?, password?} (password opsional, min 6). */
 export async function PATCH(req: Request) {
-  if (!(await requireAdmin())) {
-    return NextResponse.json({ error: "Akses ditolak" }, { status: 403 });
-  }
+  const guard = await requireAdmin();
+  if (!guard.ok) return guard.response;
   const parsed = await readJson(req);
   if (!parsed.ok) return parsed.res;
   const { id, name, role, password } = parsed.body as {
@@ -176,10 +165,9 @@ export async function PATCH(req: Request) {
 
 /** DELETE ?id= — hapus user (dilarang hapus akun sendiri). */
 export async function DELETE(req: Request) {
-  const session = await requireAdmin();
-  if (!session) {
-    return NextResponse.json({ error: "Akses ditolak" }, { status: 403 });
-  }
+  const guard = await requireAdmin();
+  if (!guard.ok) return guard.response;
+  const { session } = guard;
   const id = new URL(req.url).searchParams.get("id");
   if (!id) {
     return NextResponse.json({ error: "ID wajib diisi" }, { status: 400 });
