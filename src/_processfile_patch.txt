@@ -1,0 +1,21 @@
+// Konversi response Python ke format preview yang digunakan oleh UI
+        const { rows, data } = json;
+        // Build preview rows similar to normal parse result
+        const previewRows = rows?.length
+          ? rows.map((r: any, i: number) => ({
+              id: `fee-import-${i}`,
+              ppid: r?.[1] || "", // kolom PPID biasanya index 1
+              namaLoket: r?.[2] || "", // kolom Nama biasanya index 2
+              periode: "",
+              totalFee: 0,
+              status: "PENDING",
+              rincian: [],
+              updatedAt: new Date().toISOString(),
+            }))
+          : [];
+        setPreview(previewRows);
+        // Simpan nama file di fileMeta (sheetNames tidak disimpan state terpisah)
+        setFileMeta({ name: file.name, size: file.size });
+        setParsing(false);
+        setToast(`${rows?.length || 0} baris berhasil diimport dari .xlsb.`);
+        return;

@@ -280,6 +280,77 @@ describe("parseHtmlTableMatrices — ekstraksi tabel HTML", () => {
   });
 });
 
+describe("Excel .xlsb support", () => {
+  // Helper: buffer buat test .xlsb (hanya format signature, isi mock)
+  const xlsbSignature = Buffer.from([0x50, 0x4B, 0x03, 0x04]); // ZIP/PK signature
+
+  it("should throw error for .xlsb file (tidak didukung exceljs)", async () => {
+    await expect(
+      loadWorkbookFromBuffer(xlsbSignature, {
+        fileName: "test.xlsb",
+        fileExt: ".xlsb",
+      })
+    ).rejects.toThrow(
+      "File berformat Excel Binary (.xlsb). Parser exceljs di sini tidak mendukung format ini."
+    );
+  });
+
+  it("should show proper error message for .xlsb", async () => {
+    // Uji bahwa file .xlsb dilempar error karena tidak didukung exceljs
+    await expect(
+      loadWorkbookFromBuffer(xlsbSignature, {
+        fileName: "test.xlsb",
+        fileExt: ".xlsb",
+      })
+    ).rejects.toThrow();
+
+    // Verifikasi pesan error mengandung kata kunci yang expected
+    try {
+      await loadWorkbookFromBuffer(xlsbSignature, {
+        fileName: "test.xlsb",
+        fileExt: ".xlsb",
+      });
+    } catch (e: any) {
+      const message = e.message;
+      expect(message).toContain("tidak mendukung format ini");
+      expect(message).toContain("endpoint Python");
+      expect(message).toContain("konversi file ke .xlsx");
+    }
+  });
+
+  it("should throw error for corrupted file (bukan spreadsheet)", async () => {
+    const corruptedBuf = Buffer.from([0x00, 0x00, 0x00]);
+    await expect(
+      loadWorkbookFromBuffer(corruptedBuf)
+    ).rejects.toThrow("Gagal membaca berkas Excel");
+  });
+
+  it("should still work for .xlsx files (regressie test)", async () => {
+    // Buffer xlsx valid di test environment di-ignore atau di-mock.
+    // Test ini hanya memastikan .xlsx tidak dilempar error "File berformat Excel Binary".
+    const xlsxSignature = Buffer.from([0x50, 0x4B, 0x03, 0x04]); // ZIP PK
+    // fileExt akan ".xlsx", jadi tidak akan dilempar error .xlsb
+    // Karena kondisi fileExt !== ".xlsb" di dalam loadWorkbookFromBuffer,
+    // proceed ke detectSpreadsheetKind.
+    // Asumsi: jika buffer xlsx valid, detectSpreadsheetKind akan return "xlsx".
+    // Kasus ini hanyalah pastikan tidak ada throw error .xlsb secara salah positif.
+    // Kita cek hanya kalau tidak dilempar error .xlsb.
+    try {
+      await loadWorkbookFromBuffer(xlsxSignature, {
+        fileName: "test.xlsx",
+        fileExt: ".xlsx",
+      });
+      // Jika sampai sini tanpa throw, test lolos.
+    } catch (e: any) {
+      // Jika dilempar error yang bukan .xlsb, itu boleh (misal xlsx corrupt).
+      // Kita hanya pastikan pesan tidak menyebut .xlsb.
+      if (e.message && e.message.includes("File berformat Excel Binary (.xlsb)")) {
+        throw e;
+      }
+    }
+  });
+});
+
 describe("parseXmlSpreadsheetMatrices", () => {
   it("ss:Index memberi lompatan kolom yang benar", () => {
     const { sheets } = parseXmlSpreadsheetMatrices(

@@ -817,9 +817,12 @@ export interface LoadedWorkbook {
  * - OLE2 biner murni (.xls 97-2003) dan biner tak dikenal -> DITOLAK dengan
  *   pesan konversi yang jelas, TIDAK PERNAH dilempar ke parser CSV
  *   (sumber bug "4 baris HTML mentah").
+ * - .xlsb (Excel Binary Format, ZIP-based) -> TIDAK didukung oleh exceljs.
+ *   Akan dilempar error dengan pesan arah ke endpoint Python pyxlsb.
  *
  * `fileExt` (mis. ".xlsx"; otomatis dari nama file bila tersedia) hanya
- * dipakai untuk mendeteksi KETIDAKCOCOKAN ekstensi-vs-isi.
+ * dipakai untuk mendeteksi KETIDAKCOCOKAN ekstensi-vs-isi, khususnya
+ *Untuk mencegah file .xlsb diobrol ke exceljs.
  */
 export async function loadWorkbookFromBuffer(
   input: ArrayBuffer | Uint8Array | Buffer,
@@ -835,6 +838,19 @@ export async function loadWorkbookFromBuffer(
         ? input
         : Buffer.from(input);
   const fname = fileName ? `Berkas "${fileName}" · ` : "";
+
+  // --- PENGECEKAN .XLSB ANTARA ---
+  // .xlsb adalah format Excel Binary (ZIP-based), exceljs TIDAK mampu membacanya.
+  // Alih-alih mencoba-coba, kita langsung arahkan ke endpoint Python pyxlsb.
+  if (fileExt === ".xlsb") {
+    throw new Error(
+      `${fname}File berformat Excel Binary (.xlsb). Parser exceljs di sini tidak mendukung format ini. ` +
+        `Untuk membaca file .xlsb, kita memerlukan endpoint Python dengan pyxlsb. ` +
+        `Silakan unggah ke endpoint /api/fee-rekap/import-python atau konversi file ke .xlsx terlebih dahulu.`
+    );
+  }
+  // ------------------------------------
+
   const kind = detectSpreadsheetKind(buf);
 
   // OLE2 legacy: exceljs tidak bisa membaca; JANGAN fallback ke CSV.

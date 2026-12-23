@@ -11,7 +11,7 @@ export const MAX_EXCEL_SIZE_BYTES = 5 * 1024 * 1024; // 5 MB
  * tetap 5 MB. Aman untuk server karena impor fee dikirim chunked
  * 500 baris/request (lihat saveFeeImport), bukan 1 payload raksasa.
  */
-export const MAX_FEE_EXCEL_SIZE_BYTES = 15 * 1024 * 1024; // 15 MB
+export const MAX_FEE_EXCEL_SIZE_BYTES = 25 * 1024 * 1024; // 25 MB (disamankan di UI + API + pesan error)
 
 /**
  * Batas khusus Reconcile Validator: 15 MB (berkas rekon ±20.000 baris

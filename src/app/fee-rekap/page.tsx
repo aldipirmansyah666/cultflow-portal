@@ -1180,6 +1180,54 @@ export default function FeeRekapPage() {
 
   // --- Upload handlers (parse lokal -> simpan via API ADMIN) ---
   async function processFile(file: File) {
+    // Auto arahkan file .xlsb ke endpoint Python pyxlsb (bypass parser Node.js)
+    if (file.name.toLowerCase().endsWith(".xlsb")) {
+      setParsing(true);
+      setParseError(null);
+      setSaveResult(null);
+      try {
+        const formData = new FormData();
+        formData.append("file", file);
+        const res = await fetch("/api/fee-rekap/import-python", {
+          method: "POST",
+          body: formData,
+        });
+        // BACA raw text dulu sebelum JSON.parse, hindari "Unexpected end of JSON input"
+        const rawText = await res.text();
+        if (!res.ok || !rawText.trim()) {
+          // Tampilkan status HTTP + pesan kesalahan yang jelas
+          setParseError(
+            `Gagal import via Python (HTTP ${res.status}): ` +
+              (rawText ? rawText.substring(0, 200) : "Tidak ada respons dari server")
+          );
+          setParsing(false);
+          return;
+        }
+        let json: any;
+        try {
+          json = JSON.parse(rawText);
+        } catch {
+          setParseError(
+            `Respons server bukan JSON valid (diterima ${rawText.length} karakter)`
+          );
+          setParsing(false);
+          return;
+        }
+        if (json.error) {
+          setParseError(json.error);
+          setParsing(false);
+          return;
+        }
+        const { rows, data } = json;        // Build preview rows similar to normal parse result        const previewRows = rows?.length          ? rows.map((r: any, i: number) => ({              id: `fee-import-${i}`,              ppid: r?.[1] || "", // kolom PPID biasanya index 1              namaLoket: r?.[2] || "", // kolom Nama biasanya index 2              periode: "",              totalFee: 0,              status: "PENDING",              rincian: [],              updatedAt: new Date().toISOString(),            }))          : [];        setPreview(previewRows);        // Simpan nama file di fileMeta (sheetNames tidak disimpan state terpisah)        setFileMeta({ name: file.name, size: file.size });        setParsing(false);        setToast(`${rows?.length || 0} baris berhasil diimport dari .xlsb.`);        return;
+      } catch (e: any) {
+        setParseError(
+          e.message || "Gagal mengunggah file .xlsb ke endpoint Python"
+        );
+        setParsing(false);
+        return;
+      }
+    }
+
     const sizeErr = validateFileSize(file, MAX_FEE_EXCEL_SIZE_BYTES);
     if (sizeErr) {
       setParseError(sizeErr);
