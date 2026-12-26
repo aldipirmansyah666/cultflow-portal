@@ -4,9 +4,14 @@ import { writeFile, unlink, mkdir, rm } from "fs/promises";
 import path from "path";
 import os from "os";
 
-export default async function handler(req: Request) {
+export const dynamic = "force-dynamic";
+export const maxDuration = 60;
+
+export async function POST(req: Request) {
   try {
     if (req.method !== "POST") {
+      // This branch is technically unreachable since we export only POST,
+      // but kept for defensive programming & consistent error format.
       return NextResponse.json(
         { error: "Method tidak diizinkan, gunakan POST" },
         { status: 405 }
