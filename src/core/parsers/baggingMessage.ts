@@ -176,7 +176,7 @@ export function buildBaggingMessage(params: BuildBaggingMessageParams): string {
     `${himbauan}.\n\n` +
     `Berikut informasi resinya :\n` +
     `${daftarResi}\n\n` +
-    `Silahkan abaikan pesan ini apabila sudah melakukan bagging dan apabila terdapat Pertanyaan / kendala silahkan hubungi nomor +62 822-1756-9689 / +62 819-1066-6926.\n` +
+    `Silahkan abaikan pesan ini apabila sudah melakukan bagging dan apabila terdapat Pertanyaan / kendala silahkan hubungi nomor Call Center yang lainnya di nomor +62 822-1756-9689 / +62 819-1066-6926.\n` +
     `Demi keamanan dan kenyamanan, mohon simpan nomor ini sebagai KONTAK di HP Anda.\n\n` +
     `--- \n` +
     `_Ref: BGG-${kodeUnik} | ${timeWIB} WIB_`
